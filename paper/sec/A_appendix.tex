@@ -1,0 +1,118 @@
+\section{Complete Results and Implementation Details}
+\label{app:details}
+
+\begin{table}[h]
+  \centering
+  \caption{All 16 full configurations with full-precision validation metrics. Rows in the
+  same block as \cref{tab:main}. ``K'' is the number of VMD modes used for that model;
+  ``Channels'' is the network input width (base features plus VMD modes; the flattened
+  window has $96\times$Channels inputs for XGBoost).}
+  \label{tab:full}
+  \footnotesize
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    Model & Feature set & $K$ & Input channels & RMSE (MW) & MAE (MW) & \Rtwo{} \\
+    \midrule
+    LSTM & \texttt{7D\_FULL} & 3 & 10 & 4.7747 & 3.1305 & 0.8679 \\
+    LSTM & \texttt{8D\_FULL\_WS2} & 3 & 11 & 4.7906 & 3.1148 & 0.8670 \\
+    LSTM & \texttt{4D\_CORE} & 3 & 7 & 4.7775 & 3.1081 & 0.8677 \\
+    \midrule
+    GRU & \texttt{7D\_FULL} & 3 & 10 & 4.7576 & 3.0466 & 0.8688 \\
+    GRU & \texttt{8D\_FULL\_WS2} & 3 & 11 & 4.7725 & 3.1328 & 0.8680 \\
+    GRU & \texttt{4D\_CORE} & 3 & 7 & 4.7227 & 3.0635 & 0.8707 \\
+    \midrule
+    TCN & \texttt{7D\_FULL} & 6 & 13 & 4.8300 & 3.0583 & 0.8648 \\
+    TCN & \texttt{8D\_FULL\_WS2} & 6 & 14 & 4.6932 & 3.1005 & 0.8723 \\
+    TCN & \texttt{4D\_CORE} & 6 & 10 & 4.6937 & 3.0005 & 0.8723 \\
+    \midrule
+    Transformer & \texttt{7D\_FULL} & 3 & 10 & 4.8072 & 3.1929 & 0.8661 \\
+    Transformer & \texttt{8D\_FULL\_WS2} & 3 & 11 & 4.7753 & 3.0345 & 0.8678 \\
+    Transformer & \texttt{4D\_CORE} & 3 & 7 & 4.8046 & 3.0963 & 0.8662 \\
+    \midrule
+    XGBoost & \texttt{ONLY\_POWER} & 3 & 4 & 4.8983 & 3.1816 & 0.8609 \\
+    XGBoost & \texttt{4D\_CORE} & 3 & 7 & 4.8699 & 3.2319 & 0.8625 \\
+    XGBoost & \texttt{7D\_FULL} & 3 & 10 & 4.8524 & 3.2075 & 0.8635 \\
+    XGBoost & \texttt{8D\_FULL\_WS2} & 3 & 11 & 4.8524 & 3.2075 & 0.8635 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Data accounting.}
+The power report and the weather report each contain 13,493 rows covering
+1~January~2019 00:00 through 21~May~2019 13:00. There are no duplicate timestamps, no
+rows present in one report only, and no missing values in the weather columns. Actual
+power is missing in 68 rows, located at 22~February 13:45 (1 row), 15~March 17:45
+(1 row), 2~April 04:15--16:45 (51 rows) and 4~April 04:15--07:45 (15 rows). After
+dropping them the cleaned series has 13,425 rows. Sliding windows with sequence
+length 96 and prediction length 4 produce 13,325 windows per feature combination;
+the first 80\% (about 10,660 windows) are used for training and the remaining 20\%
+(about 2,665) for validation. Power values
+after cleaning range from 0 to 47.036~MW, with 562 exact zeros.
+
+\paragraph{Hyper-parameters.}
+Table~\ref{tab:full} gives the input widths. Model sizes: LSTM hidden 93, one layer,
+dropout 0.1, learning rate $7.3\times10^{-3}$; GRU hidden 35, one layer, dropout 0.5,
+learning rate $9\times10^{-4}$; TCN channel widths $[63,126,126]$, kernel size 2,
+dropout 0.19, learning rate $5\times10^{-4}$; Transformer $d_\text{model}=46$, one
+head, one layer, dropout 0.31, feed-forward width 184, learning rate
+$1.7\times10^{-3}$; XGBoost depth 3, learning rate 0.25, 200 estimators, row and column
+subsample 1.0, early stopping on the validation set. All deep models share batch size
+32, at most 100 epochs, cosine annealing and gradient clipping at norm 1.0. The
+trainer stores the copy of the weights from the epoch with the lowest validation loss,
+patience 10 epochs and minimum improvement $10^{-6}$.
+
+\paragraph{VMD ablation on XGBoost.}
+A single extra run on \texttt{7D\_FULL} with $K=3$ trains XGBoost without any VMD mode
+channels, using the same seven base features and temporal split. Adding the three modes
+improves validation RMSE from 4.9237 to 4.8524~MW ($-0.0713$), MAE from 3.2448 to
+3.2075~MW and \Rtwo{} from 0.8595 to 0.8635. The evidence is limited to this one model
+and feature set, but it indicates that the mode features contribute to XGBoost beyond
+the raw features.
+
+\paragraph{Reproducibility pointers.}
+Training is driven by \texttt{train\_lstm\_6feat.py}, \texttt{train\_gru\_6feat.py},
+\texttt{train\_tcn\_6feat.py} and \texttt{train\_xgb\_6feat.py}. The file
+\texttt{train\_Informer\_6feat.py} is a data-exploration script without model code; the
+Transformer baseline's trained weights and metrics are in
+\texttt{models/} and \texttt{results/informer/}. Each training script loops over its
+configured feature sets, writes \texttt{results/<model>/<set>.json}, and saves the
+best-RMSE model with its scaler pair under \texttt{models/}. Validation curves for
+every run are the \texttt{*\_prediction\_curve.png} files in \texttt{results/}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.62\linewidth]{figures/fig_heatmap.pdf}
+  \caption{Pearson correlation heat map of the seven base variables on the merged data,
+  produced by the exploration script. Temperature and air density are almost collinear
+  (coefficient $-0.99$), and wind speed has only a weak \emph{linear} correlation with
+  power ($0.26$), consistent with the non-linear, roughly cubic physical dependence
+  that motivates the squared-wind-speed feature and the use of non-linear models.}
+  \label{fig:heatmap}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/tcn_7D_FULL_prediction_curve.pdf}
+  \caption{Validation curve of the TCN run on \texttt{7D\_FULL} (RMSE
+  4.830~MW). This is the only saved TCN curve; the best TCN configurations used
+  \texttt{8D\_FULL\_WS2} and \texttt{4D\_CORE}.}
+  \label{fig:tcn}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/lstm_7D_FULL_best_prediction_curve.pdf}
+  \caption{Validation curve of the best LSTM configuration (\texttt{7D\_FULL}, RMSE
+  4.775~MW).}
+  \label{fig:lstm}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/informer_8D_FULL_WS2_prediction_curve.pdf}
+  \caption{Validation curve of the best Transformer-encoder run (\texttt{8D\_FULL\_WS2},
+  RMSE 4.775~MW).}
+  \label{fig:transformer}
+\end{figure}
+
+

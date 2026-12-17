@@ -1,0 +1,58 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Forecasting horizons and input sources.}
+Wind power forecasting is conventionally divided by lead time into very short-term
+(minutes to a few hours), short-term, medium- and long-term regimes
+\cite{giebel2017review}. Very short-term forecasts rely mainly on time series
+extrapolation and on the latest numerical weather prediction (NWP) state, and the
+reviews \cite{giebel2017review,hanifi2020review} describe accuracy across horizons as
+determined by NWP quality and by the forecasting model together. Our setting is the very short-term end: 96 steps of past
+observations and NWP-like weather fields predict four 15-minute steps. With such short
+outputs the accuracy ceiling is set largely by the informational content of the inputs
+and by how stationarity is handled, which is why this paper compares model families
+under one protocol rather than proposing a new block.
+\cite{hanifi2020review} survey classical statistical models, deep networks and hybrid
+decomposition methods, and note that the reported accuracy of hybrid pipelines varies
+widely with preprocessing choices; we therefore fix the split, the scaler and the
+decomposition rule before comparing models.
+
+\paragraph{Recurrent, convolutional and tree regressors.}
+Recurrent networks with gated memory \cite{hochreiter1997lstm} established the deep
+sequence-modelling baseline; the temporal convolutional network (TCN)
+\cite{bai2018tcn} replaces recurrent steps with causal, exponentially dilated
+convolutions and compares both against recurrent networks on standard sequence
+benchmarks. Gradient-boosted trees \cite{chen2016xgboost} serve as the non-neural reference. The three families have different
+inductive biases --- gated memory, local-plus-multiscale convolution, and axis-aligned
+split partitions --- and our results show the best model--feature pairing differs
+across them.
+
+\paragraph{Transformers for time series.}
+The Transformer \cite{vaswani2017attention} encodes a sequence through self-attention
+over position-aware token embeddings. Informer \cite{zhou2021informer} extends it for
+long-sequence forecasting with a ProbSparse attention mechanism, self-attention
+distilling layers, a generative-style decoder and an input decomposition into trend and
+seasonal parts. In this project the module named \texttt{Informer} is an
+encoder-only linear-projection Transformer with sinusoidal positional encoding and a
+one-step linear head to four outputs: the listed Informer-specific components are
+absent. We keep it as a global-attention baseline and interpret its numbers
+accordingly, rather than as an evaluation of Informer proper.
+
+\paragraph{Decomposition-based hybrid forecasting.}
+Variational mode decomposition \cite{dragomiretskiy2014vmd} splits a signal into $K$
+band-limited intrinsic modes by solving a constrained variational problem. Applying
+VMD (or empirical wavelet/wavelet transforms) to wind power before training a sequence
+network is a common hybrid recipe in the review of \cite{hanifi2020review}. The
+recurring methodological hazard is that the decomposition is signal-wide: modes of the
+whole record are computed once and then partitioned, so feature values of a training
+window may depend on data that fall inside the validation period. We avoid this by
+fitting VMD on each 96-step window independently, at the cost of recomputing the
+decomposition at training and inference time.
+
+\paragraph{Imbalance-aware losses.}
+Weighted losses are standard when errors carry unequal operational cost. Our specific
+instantiation assigns weight 0.3 to squared errors with true power below 5~MW and 1.5
+above 30~MW. Because the trade-off between regimes is enforced by the objective,
+per-regime bias is an expected consequence rather than a bug; \Cref{sec:experiments}
+measures both sides and concludes that the chosen setting helps high-power accuracy
+at a visible cost in the low-power band.

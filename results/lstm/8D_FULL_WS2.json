@@ -1,0 +1,19 @@
+{
+    "params": {
+        "learning_rate": 0.0073,
+        "hidden_dim": 93,
+        "num_layers": 1,
+        "dropout": 0.1,
+        "K": 3,
+        "features": [
+            "7D_FULL",
+            "8D_FULL_WS2",
+            "4D_CORE"
+        ]
+    },
+    "metrics": {
+        "RMSE": 4.7906,
+        "MAE": 3.1148,
+        "R2": 0.867
+    }
+}

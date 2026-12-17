@@ -1,0 +1,21 @@
+\begin{abstract}
+Very short-term wind power forecasts issued every 15 minutes are the input to grid
+dispatch, yet their error is dominated by two practical factors: non-stationary,
+multi-scale fluctuations in the power signal and the coupling between meteorological
+inputs and the non-linear wind speed--power curve. We study a simple recipe on five
+months of real operational data from a single wind-farm collector line (13,425
+cleaned samples at 15-minute resolution, each a 96-step window forecasting the next
+four steps, \ie one hour).
+Our recipe couples (i) a sliding-window variational mode decomposition (VMD) that
+decomposes every 96-step input window independently, so that neither training nor
+validation features may leak future information; (ii) a power-weighted MSE objective
+that up-weights high-power regimes where forecast error is operationally costly; and
+(iii) a shared training protocol applied identically to five regressors: LSTM, GRU,
+temporal convolutional network (TCN), a Transformer-encoder baseline and XGBoost.
+Across five models, four feature sets and two VMD mode counts (16 configurations), TCN attains the
+lowest validation RMSE (4.693~MW, \Rtwo{} = 0.8723) and the lowest MAE (3.001~MW);
+the Transformer-encoder baseline reaches 4.775~MW (\Rtwo{} = 0.8678). Differences
+between the four deep models are small and concentrated in low-power regimes, where
+the weighted objective biases predictions upward. We report every configuration and
+provide the complete training and inference code.
+\end{abstract}

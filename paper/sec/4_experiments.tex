@@ -1,0 +1,190 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+\label{sec:setup}
+
+All metrics are computed on the final 20\% of windows after inverse min--max scaling
+and clipping predictions at zero: $\RMSE=\|\hat y-y\|_2/\sqrt{n}$,
+$\MAE=\|\hat y-y\|_1/n$ and $R^2=1-\sum(\hat y-y)^2/\sum(y-\bar y)^2$. Every number
+in this paper is a validation-split number from the same protocol unless noted; no
+separate test split or repeated seeding is available in the released artefacts. We
+report all 16 full configurations: LSTM, GRU, TCN and the Transformer baseline on
+three feature sets each, plus XGBoost on four, and one additional ablation of VMD on
+XGBoost. Implementation is PyTorch on CPU/GPU (device chosen automatically) and
+\texttt{xgboost}; the repository contains training scripts, saved weights and
+validation curves for each run.
+
+\subsection{Main results}
+\label{sec:main}
+
+\begin{table}[t]
+  \centering
+  \caption{Validation metrics (MW) of every configuration. Bold marks the best value of
+  each metric per feature set; ``$-$'' means not run (LSTM/GRU/TCN/Transformer are not
+  trained on \texttt{ONLY\_POWER}). The last row group reports the best configuration
+  per model.}
+  \label{tab:main}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}llrrr@{}}
+    \toprule
+    Model & Feature set & RMSE & MAE & \Rtwo{} \\
+    \midrule
+    LSTM & \texttt{7D\_FULL} & 4.775 & 3.131 & 0.8679 \\
+         & \texttt{8D\_FULL\_WS2} & 4.791 & 3.115 & 0.8670 \\
+         & \texttt{4D\_CORE} & 4.778 & 3.108 & 0.8677 \\
+    \midrule
+    GRU  & \texttt{7D\_FULL} & 4.758 & 3.047 & 0.8688 \\
+         & \texttt{8D\_FULL\_WS2} & 4.773 & 3.133 & 0.8680 \\
+         & \texttt{4D\_CORE} & \textbf{4.723} & 3.064 & \textbf{0.8707} \\
+    \midrule
+    TCN  & \texttt{7D\_FULL} & 4.830 & 3.058 & 0.8648 \\
+         & \texttt{8D\_FULL\_WS2} & \textbf{4.693} & 3.101 & \textbf{0.8723} \\
+         & \texttt{4D\_CORE} & \textbf{4.694} & \textbf{3.001} & \textbf{0.8723} \\
+    \midrule
+    Transformer & \texttt{7D\_FULL} & 4.807 & 3.193 & 0.8661 \\
+         & \texttt{8D\_FULL\_WS2} & 4.775 & 3.035 & 0.8678 \\
+         & \texttt{4D\_CORE} & 4.805 & 3.096 & 0.8662 \\
+    \midrule
+    XGBoost & \texttt{ONLY\_POWER} & 4.898 & 3.182 & 0.8609 \\
+         & \texttt{4D\_CORE} & 4.870 & 3.232 & 0.8625 \\
+         & \texttt{7D\_FULL} & 4.852 & 3.208 & 0.8635 \\
+         & \texttt{8D\_FULL\_WS2} & 4.852 & 3.208 & 0.8635 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{Best configuration per model (validation split). ΔRMSE is relative to the
+  best overall configuration (TCN, \texttt{8D\_FULL\_WS2}).}
+  \label{tab:best}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    Model & Feature set & RMSE & MAE & \Rtwo{} & $\Delta$RMSE \\
+    \midrule
+    TCN & \texttt{8D\_FULL\_WS2} & \textbf{4.693} & 3.101 & \textbf{0.8723} & 0.000 \\
+    TCN & \texttt{4D\_CORE} & 4.694 & \textbf{3.001} & \textbf{0.8723} & 0.001 \\
+    GRU & \texttt{4D\_CORE} & 4.723 & 3.064 & 0.8707 & 0.030 \\
+    LSTM & \texttt{7D\_FULL} & 4.775 & 3.131 & 0.8679 & 0.082 \\
+    Transformer & \texttt{8D\_FULL\_WS2} & 4.775 & 3.035 & 0.8678 & 0.083 \\
+    XGBoost & \texttt{7D\_FULL} & 4.852 & 3.208 & 0.8635 & 0.160 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Cref{tab:main} lists all 16 full runs and \cref{tab:best} their per-model winners.
+TCN obtains the lowest RMSE (4.693~MW, \Rtwo{} = 0.8723). TCN with \texttt{4D\_CORE}
+ties on RMSE (4.694) and \Rtwo{} and gives the lowest MAE (3.001~MW). The GRU is second
+(4.723), LSTM and the Transformer baseline tie on RMSE (4.775), and XGBoost is last
+(4.852). The gap between the first and the last model is 0.16~MW, about 0.011 in
+\Rtwo{}, which is small against a signal whose value ranges up to 47~MW and whose
+conditional spread around the mean is large.
+
+\paragraph{What differs between the model families.}
+TCN wins on RMSE by 0.030~MW over GRU and by 0.082~MW over LSTM. Its lowest-error
+configuration uses six VMD modes; the best GRU, LSTM and Transformer configurations
+use three. With \texttt{4D\_CORE} features TCN matches its 14-channel accuracy at 10
+channels, which suggests that for this signal the mode channels and the four core
+physical variables already carry most of the usable information and that the extra
+humidity and pressure channels add variance. The single-head Transformer is
+competitive with LSTM but does not beat it; one layer is very shallow relative to the
+models for which attention was designed, and its single linear output head predicts all four leads from one pooled state,
+with no explicit modelling of cross-lead dependence.
+
+\paragraph{Model--feature interaction.}
+The ranking depends on the feature set. For XGBoost, \texttt{8D} reproduces
+\texttt{7D} exactly (4.8524/3.2075/0.8635), indicating the trees never select $v^2$
+over $v$ in that search and confirming that monotone transforms of a single feature are
+redundant to axis-aligned splits. Dropping to \texttt{4D} raises RMSE by 0.018~MW and
+dropping all weather inputs raises it by 0.046~MW, so the weather variables carry
+real but limited incremental signal beyond power inertia. For TCN the full
+\texttt{7D} set is the \emph{worst} of its three configurations (4.830): both its
+four-feature and its eight-feature versions are better, so in this run adding
+temperature, humidity and pressure without $v^2$ degrades the model. For the compact
+GRU the \texttt{4D} set is best, consistent with its much smaller hidden size
+(35 vs.\ 93 for LSTM): under a small capacity, additional channels dilute rather
+than enrich the representation.
+
+\subsection{Feature ablation and decomposition}
+\label{sec:ablation}
+
+\begin{table*}[t]
+  \centering
+  \caption{Per-feature-set ablation: validation RMSE (MW) and \Rtwo{} by model. Bold
+  marks the best feature set (lowest RMSE) for each model.}
+  \label{tab:ablation}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & \texttt{ONLY\_POWER} & \texttt{4D\_CORE} & \texttt{7D\_FULL} & \texttt{8D\_WS2} \\
+    \midrule
+    LSTM & -- & \mbox{4.778/0.8677} & \textbf{4.775}/0.8679 & \mbox{4.791/0.8670} \\
+    GRU & -- & \textbf{4.723}/0.8707 & \mbox{4.758/0.8688} & \mbox{4.773/0.8680} \\
+    TCN & -- & \mbox{4.694/0.8723} & \mbox{4.830/0.8648} & \textbf{4.693}/0.8723 \\
+    Transformer & -- & \mbox{4.805/0.8662} & \mbox{4.807/0.8661} & \textbf{4.775}/0.8678 \\
+    XGBoost & \mbox{4.898/0.8609} & \mbox{4.870/0.8625} & \textbf{4.852}/0.8635 & \textbf{4.852}/0.8635 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\Cref{tab:ablation} reorganises the same numbers around the feature sets. Shrinking
+\texttt{7D\_FULL} to the physically motivated \texttt{4D\_CORE} lowers RMSE for GRU
+(4.758 $\to$ 4.723) and TCN (4.830 $\to$ 4.694) but raises it slightly for XGBoost
+(4.852 $\to$ 4.870); adding $v^2$ on top of \texttt{7D\_FULL} helps only the Transformer
+(4.807 $\to$ 4.775) and is neutral for TCN. Features evidently interact with model
+capacity, so no single feature set can be assumed optimal for an unseen regressor:
+the GRU prefers the smallest set, the Transformer prefers the largest. Mode count
+behaves similarly: TCN uses $K=6$ while the three other deep models use $K=3$, and
+we did not sweep $K$ systematically, so its effect on accuracy remains unquantified.
+
+\subsection{Error analysis}
+\label{sec:error}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/xgb_7D_FULL_best_prediction_curve.pdf}
+  \caption{Validation prediction (red) versus actual power (blue) for the best XGBoost
+  run (\texttt{7D\_FULL}, RMSE 4.852~MW). The model tracks the slow fall from about
+  40~MW to 5~MW but smooths the rapid oscillations and sits above the floor when real
+  power is near zero, the signature pattern of the power-weighted objective.}
+  \label{fig:xgb}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/gru_4D_CORE_best_prediction_curve.pdf}
+  \caption{Validation curve of the best GRU configuration (\texttt{4D\_CORE}, RMSE
+  4.723~MW). The same two error modes as \cref{fig:xgb} appear.}
+  \label{fig:gru}
+\end{figure}
+
+The stored validation curves (\cref{fig:xgb,fig:gru}) show a consistent two-mode
+error pattern across models. Where real power oscillates rapidly between roughly 30 and
+40~MW, the prediction is visibly smoother than the truth, the expected consequence of an
+$\ell_2$ objective that averages over unresolved fluctuations. Where real power stays
+near the floor for long stretches, the prediction remains a few MW above it. The
+second mode is also reflected in the weighted loss: low-power targets receive weight
+0.3, so the optimiser is permitted to neglect them in order to reduce error at
+high power, which favours cautiously high predictions in quiet periods. Reporting only
+global RMSE hides this systematic component; the figures make it legible.
+
+\subsection{Discussion}
+\label{sec:discussion}
+
+Three observations stand out. First, on a single collector line with only five months
+of NWP-driven inputs, the choice among reasonable deep regressors moves validation
+RMSE by about one percent, while the input construction and the loss definition
+change the error \emph{pattern} sharply. Second, a controlled split of the gap between
+train and validation information was critical to making these numbers
+interpretable; the windowed VMD, fitted scalers and time-ordered split are not
+performance tricks but conditions for any claim about generalisation. Third, the
+comparison is bounded by what was actually trained: a one-layer, one-head
+Transformer-encoder is a weak instantiation of the attention family, the TCN omits
+weight normalisation, and the GRU's configured dropout has no effect at one layer. We
+regard the resulting ranking as evidence about these particular implementations under
+one budget, not a verdict on the three families in general.

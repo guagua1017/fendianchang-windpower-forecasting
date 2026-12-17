@@ -1,0 +1,41 @@
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+We evaluated five regressor families on a real wind farm collector line for one-hour
+power forecasting (96 input steps, four output steps) under one leak-aware
+preprocessing and training protocol. A temporal convolutional network achieved the
+best validation RMSE (4.693~MW, \Rtwo{} = 0.8723) and lowest MAE (3.001~MW) among
+16 configurations, while the full spread of the four deep models was only 0.11~MW and
+the XGBoost baseline trailed by 0.16~MW. Because all families were trained and scaled
+identically, differences in the ordering across feature sets can be attributed to
+the interactions between model capacity and input channels rather than to pipeline
+variations. The windowed VMD decomposition, the train-only scalers and the weighted
+MSE were reused unchanged across every run, and the implementation reports its biases
+(\eg upward drift in low-power regimes) instead of only aggregate scores.
+
+\paragraph{Limitations.}
+(i)~\emph{Evaluation scope.} Hyper-parameters were tuned by Bayesian search, and for
+each model the saved feature set was chosen by the same validation RMSE that we
+report. The numbers are therefore optimistic estimates of held-out performance, and
+no independent test set or cross-validation is stored. (ii)~\emph{Data coverage.} One line, five months of 2019
+and 15-minute resolution; 68 rows with missing power create four gaps across which a
+sliding window is not re-initialised. Generalisation to other lines, seasons or
+turbine types is not demonstrated. (iii)~\emph{Architectural fidelity.} The
+``Informer'' baseline implements none of the Informer-specific components
+(ProbSparse attention, distilling, generative decoder), the TCN omits the original
+weight normalisation, GRU dropout is inactive at one layer, and the four-output head
+predicts all leads simultaneously from one pooled state. (iv)~\emph{System.} The
+deployed Streamlit interface exposes only TCN, GRU and the Transformer baseline
+(LSTM and XGBoost weights exist but are not wired in), stores passwords as unsalted
+SHA-256 and uses a fixed default administrator account; it is a research prototype,
+not a production service.
+
+\paragraph{Future work.}
+The largest gains are likely to come from the input and from the loss rather than from
+adding attention heads: replacing the weighted MSE with an asymmetric or quantile loss
+should remove part of the low-power upward bias while preserving high-power accuracy;
+obtaining measured turbine-hub weather in place of the weather forecast should raise
+the information ceiling for all models. On the modelling side, TCN and GRU differ in
+their best feature counts, and an out-of-fold stacking ensemble of their predictions
+is a natural next step. Finally, the code should be extended with the missing attention
+components, cross-validation and a held-out test split.

@@ -1,0 +1,23 @@
+{
+    "params": {
+        "learning_rate": 0.0005,
+        "num_channels": [
+            63,
+            126,
+            126
+        ],
+        "kernel_size": 2,
+        "dropout": 0.19,
+        "K": 6,
+        "features": [
+            "7D_FULL",
+            "8D_FULL_WS2",
+            "4D_CORE"
+        ]
+    },
+    "metrics": {
+        "RMSE": 4.6937,
+        "MAE": 3.0005,
+        "R2": 0.8723
+    }
+}

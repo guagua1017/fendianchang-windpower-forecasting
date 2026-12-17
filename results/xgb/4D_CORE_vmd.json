@@ -1,0 +1,15 @@
+{
+    "K": 3,
+    "params": {
+        "max_depth": 3,
+        "learning_rate": 0.25,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "n_estimators": 200
+    },
+    "metrics": {
+        "RMSE": 4.8699,
+        "MAE": 3.2319,
+        "R2": 0.8625
+    }
+}

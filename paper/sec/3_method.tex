@@ -1,0 +1,120 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Data and preprocessing}
+\label{sec:data}
+
+The source consists of two Excel reports covering 1~January to 21~May 2019 at
+15-minute resolution: a collector-line power report with 13,493 rows and a weather
+report with 13,493 rows. We concatenate the date and time strings into timestamps,
+de-duplicate each report on the timestamp (no duplicates are found), and inner-join
+on the timestamp; the two timestamp sets coincide exactly. Columns describing the
+farm/line identity and four \emph{reported forecast} columns of the power report
+(short-term raw, forecast, manually corrected and reported power) are removed: those
+four are human-provided forecasts and would leak the label. After dropping the 68 rows
+whose \texttt{actual power} is missing, 13,425 samples remain. No weather column has
+missing values, so no imputation is triggered. A squared-wind-speed feature
+$v^2$ is added because the physically relevant scaling of wind power is cubic in
+wind speed, and a shallow tree can express $v^2$ through axis-aligned splits only
+approximately.
+
+The seven base features are wind speed $v$ (m/s), wind direction (degrees), air
+density (kg/m$^3$), actual power (MW), temperature ($^\circ$C), relative humidity (RH)
+and pressure (kPa). We compare four feature sets: \texttt{ONLY\_POWER} (power only),
+\texttt{4D\_CORE} ($v$, direction, density, power), \texttt{7D\_FULL} (the seven bases)
+and \texttt{8D\_FULL\_WS2} (\texttt{7D\_FULL} plus $v^2$). Among the 13,425 retained
+rows, 562 have zero actual power; the 68 dropped rows form four gaps of 1, 1, 51 and
+15 consecutive records, the longest spanning 12.75~h.
+
+\subsection{Sliding-window VMD}
+\label{sec:vmd}
+
+Let $p_1,\dots,p_N$ be the cleaned power series and let a window of length $L=96$ be
+$x^{(i)}=(p_i,\dots,p_{i+L-1})$. VMD \cite{dragomiretskiy2014vmd} solves
+\begin{equation}
+\min_{\{u_k\},\{\omega_k\}} \sum_{k=1}^{K} \Big\| \partial_t \big[ (\delta(t)+\tfrac{j}{\pi t}) * u_k(t)\big] e^{-j\omega_k t} \Big\|_2^2
+\ \text{s.t.}\ \sum_{k=1}^K u_k = x^{(i)},
+\label{eq:vmd}
+\end{equation}
+using the classical quadratic-penalty solution with bandwidth parameter $\alpha=2000$,
+frequency-initialisation mode 1 and tolerance $10^{-7}$. We call the public
+\texttt{vmdpy} implementation \cite{dragomiretskiy2014vmd} separately for each window
+and obtain $K$ mode sequences of length $L$, which are concatenated with the original
+window to form a $L\times(1+K)$ input. The target is the next four points
+$(p_{i+L},\dots,p_{i+L+3})$. If the solver raises, that window falls back to $K$ zero
+mode channels, keeping the original power channel intact; the fallback is a numerical
+safety net rather than part of the model. Windows are formed by index rather than by
+timestamp continuity, so a window that straddles one of the four gaps of dropped
+records mixes points from both sides of that gap.
+
+\subsection{Objectives, scaling and optimiser}
+\label{sec:training}
+
+All inputs and targets are min--max scaled; scalers are fitted on the first 80\% of
+windows (chronological order) and applied without refitting to the last 20\%.
+Weights are optimised with AdamW (weight decay $10^{-4}$), a cosine annealing schedule
+over at most 100 epochs, batch size 32 and gradient-norm clipping at 1.0. Let $d_{tj}
+=\hat y_{tj}-y_{tj}$ be the scaled error for window $t$ and lead $j$. The loss is
+\begin{equation}
+\mathcal{L} = \frac{1}{T}
+\sum_{t=1}^T \sum_{j=1}^{h} w(y_{tj})\, d_{tj}^2,
+\quad
+w(y)=
+\begin{cases}
+0.3 & y<5 \text{ MW},\\
+1.0 & 5 \le y \le 30 \text{ MW},\\
+1.5 & y>30 \text{ MW},\\
+\end{cases}
+\label{eq:loss}
+\end{equation}
+where the true-value thresholds are compared in Min--Max scaled space, \ie at
+$5/47$ and $30/47$ of the observed target range. Training stops early when the validation loss
+does not improve by $10^{-6}$ for 10 epochs and the best-weight copy is restored. For
+each model, every feature set in its list is trained and the one with the lowest
+validation RMSE is retrained and saved together with its fitted scalers.
+
+\subsection{Regressors}
+\label{sec:models}
+
+\paragraph{LSTM and GRU.}
+A single-layer long short-term memory (LSTM) \cite{hochreiter1997lstm} with hidden
+size 93 and dropout 0.1 reads the window and its last hidden state is mapped by a
+linear layer to four outputs. The gated recurrent unit (GRU) replaces the LSTM with
+one gated state of size 35 and dropout 0.5. With a single recurrent layer PyTorch's
+recurrent dropout is a no-op; the configured value remains recorded for completeness.
+
+\paragraph{Temporal convolutional network.}
+The TCN \cite{bai2018tcn} uses three residual blocks whose convolutions have dilation
+$2^0,2^1,2^2$ and kernel size $k=2$. Each block applies a causal left zero-padding of
+$(k-1)d$ positions, a convolution, a trimming module (\texttt{Chomp1d}) that removes
+the same number of trailing positions, ReLU, dropout 0.19, a second identical
+convolution stack, a residual addition with a $1\times1$ convolution when channels
+change, and a final ReLU. Channels are $[63,126,126]$; the penultimate output at the
+oldest-active position is linearly projected to four outputs. The causal receptive
+field is $1+2(k-1)(1+2+4)=15$ steps (\ie 3.75~h). The original paper's weight
+normalisation is not used and training relies on gradient clipping.
+
+\paragraph{Transformer-encoder baseline.}
+An input linear projection maps 11 features (eight base features plus three modes) to
+$d_\text{model}=46$; a fixed sinusoidal positional encoding is added and one standard
+Transformer-encoder layer \cite{vaswani2017attention} with one attention head,
+feed-forward width 184 and dropout 0.31 is applied. The representation at the last
+position is linearly mapped to four outputs. $d_\text{model}$ is increased by one when
+odd so that it is both even and divisible by the head count. We stress that many
+Informer-specific components \cite{zhou2021informer} are not implemented.
+
+\paragraph{XGBoost.}
+An \texttt{XGBRegressor} \cite{chen2016xgboost} with maximum depth 3, learning rate 0.25,
+200 estimators, no row or column subsampling and early stopping on the validation set
+is fitted per flattened output coordinate: the window is reshaped to a vector for
+each of the four target steps, and the four predictions are stacked back. Tree models
+are invariant to monotone feature scaling, so the min--max scaler for XGBoost is a
+formality for interface compatibility.
+
+\paragraph{Hyper-parameters.}
+Learning rates and architecture hyper-parameters (e.g.\ hidden sizes, channel widths,
+dropout) were selected by a Bayesian-optimisation search whose results are recorded
+in \texttt{config\_model.py}; each model has distinct tuned values.
+LSTM/GRU/Transformer/TCN use three modes ($K=3$) except TCN, which uses $K=6$ and
+therefore 14 input channels; GRU consumes seven channels (four features plus three
+modes), the Transformer consumes eleven (eight plus three).

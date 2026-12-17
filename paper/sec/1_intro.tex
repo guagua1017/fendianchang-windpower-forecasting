@@ -1,0 +1,47 @@
+\section{Introduction}
+\label{sec:intro}
+
+Wind farms report their output every fifteen minutes, and the operator needs a
+one-hour-ahead view of collector-line power to schedule reserves and avoid both
+imbalance penalties and curtailment. The forecast horizon is short, but the signal is
+not friendly: wind speed is bursty, the power curve saturates and switches off outside
+its rated band, and the available driving variables are weather forecasts rather than
+measurements at the turbine. Reviews of the field \cite{giebel2017review,hanifi2020review}
+report that forecast accuracy is limited as much by the input information and by
+non-stationarity as by the capacity of the regression model.
+
+The practical question we study is therefore a controlled rather than a maximal one:
+\emph{given five months of one line's power and weather reports, how much accuracy does
+each candidate model family actually buy on top of a common, leak-free preprocessing
+and training protocol?} We answer it with a real dataset of 13,493 fifteen-minute
+records. After two reports are joined and 68 records with missing actual power are
+dropped, 13,425 samples remain; each sample is a 24-hour input window (96 steps) that
+predicts the following four steps (one hour).
+
+\paragraph{What is specific to this study.}
+Two choices in the pipeline matter more than the choice of network.
+First, the power series is decomposed with variational mode decomposition (VMD)
+\cite{dragomiretskiy2014vmd} before it reaches the model. Decomposing the entire
+record once and then splitting would leak validation information into the training
+features through the modes; we instead decompose each input window independently in a
+sliding window, so the modes of window $i$ depend only on the 96 historical values of
+that window. Second, the loss is a power-weighted MSE: below 5~MW each squared error is
+down-weighted, above 30~MW up-weighted, and terminal predictions are clipped at zero.
+This mirrors the operational asymmetry of the collector-line report and, as we show,
+introduces a measurable upward bias in the low-power regime.
+
+\paragraph{Contributions.}
+(1)~We define a leak-aware pipeline and train five regressor families on one wind-farm
+collector line under it, all with the same chronological 80/20 split, the same
+scaler-fitted-on-train rule and a shared training loop. (2)~We evaluate 16
+configurations on that split and publish every number and weight, together with one
+ablation of VMD on XGBoost. The four deep models
+lie within 0.083~MW of the best validation RMSE (TCN, 4.693~MW); the differences among
+them are small, and the preferred feature set differs from model to model. (3)~We
+document an end-to-end system (training scripts, inference loader and a web interface)
+and state plainly which components of the named architectures are present: the
+Transformer baseline is an encoder-only Transformer, not the full Informer
+architecture of \cite{zhou2021informer}.
+
+The complete code, trained weights and LaTeX source of this paper are available at
+\url{https://github.com/guagua1017/fendianchang-windpower-forecasting}.

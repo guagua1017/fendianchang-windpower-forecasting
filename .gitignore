@@ -1,0 +1,37 @@
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# IDE
+.idea/
+*.iml
+
+# LaTeX build artefacts (source + final PDF are committed)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/build/
+
+# local-only scratch / tooling (never publish)
+paper/tools/
+paper/zh/
+.aris/
+1.py
+讲稿_15分钟项目汇报.md
+paper/fendianchang-windpower-paper.pdf
+results/model_metrics.csv
+results/xgb_vmd_comparison.json
+scalers/feature_scaler.pkl
+scalers/target_scaler.pkl
+data/backups/
+data/samples/
+.venv/
+*.egg-info/
